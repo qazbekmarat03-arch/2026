@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Интерактивті Математика Курсы</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <script>
+        // MathJax жүйесін жүктемес бұрын конфигурация параметрлерін орнату
+        window.MathJax = {
+          tex: {
+            inlineMath: [['$', '$'], ['\\(', '\\)']],
+            displayMath: [['$$', '$$'], ['\\[', '\\]']],
+            processEnvironments: true,
+            processRefs: true
+          },
+          options: {
+            // Tailwind-пен қайшылықты болдырмау үшін кластарды елемеу
+            ignoreHtmlClass: 'tex2jax_ignore',
+            processHtmlClass: 'mathjax_process',
+          },
+          startup: {
+            pageReady: () => {
+              // MathJax дайын болғаннан кейін бастапқы көрсетуді орындау
+              return MathJax.startup.defaultPageReady().then(() => {
+                console.log('MathJax дайын.');
+              });
+            }
+          }
+        };
+    </script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0fdf4; /* Very light green */
+            background-image:
+                radial-gradient(circle at 1px 1px, rgba(0, 128, 0, 0.1) 1px, transparent 0),
+                radial-gradient(circle at 15px 15px, rgba(0, 128, 0, 0.1) 1px, transparent 0);
+            background-size: 30px 30px;
+        }
+        .gradient-btn {
+            background-image: linear-gradient(to right, #22c55e, #16a34a);
+            transition: all 0.3s ease;
+        }
+        .gradient-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 15px -3px rgba(22, 163, 74, 0.2), 0 4px 6px -2px rgba(22, 163, 74, 0.1);
+        }
+        .progress-bar-inner {
+            transition: width 0.5s ease-in-out;
+        }
+        .lesson-card {
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        .lesson-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+        }
+        .completed-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: rgba(255, 255, 255, 0.8);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: #16a34a;
+            border-radius: 0.75rem;
+            backdrop-filter: blur(2px);
+        }
+
+        /* ЕКІНШІ ФАЙЛДАН ҚОСЫЛҒАН СТИЛЬДЕР */
+        /* MathJax шығысы үшін дұрыс орталықтандыру және жол үзілістерін қамтамасыз ету стилі */
+        #solutions-modal .mjx-chtml { overflow-x: auto; overflow-y: hidden; }
+        #solutions-modal .mathjax_process { padding: 10px; border-radius: 0.5rem; background-color: #1f2937; border: 1px solid #374151; }
+        /* Модальды терезе қараңғы фонды пайдалануы үшін */
+        #solutions-modal-content {
+             font-family: 'Inter', sans-serif;
+             background-color: #111827; /* bg-gray-900 */
+             color: #f3f4f6; /* text-gray-100 */
+        }
+    </style>
+</head>
+<body class="text-gray-800">
+
+    <div id="login-container" class="min-h-screen flex items-center justify-center bg-gray-100" style="background-color: #f0fdf4;">
+        <div class="bg-white p-8 sm:p-10 rounded-2xl shadow-xl w-full max-w-sm">
+            <h1 class="text-3xl font-bold text-green-700 mb-2 text-center">Математика</h1>
+            <p class="text-gray-600 mb-6 text-center">Курсқа кіру үшін деректерді енгізіңіз</p>
+            <form id="login-form" class="space-y-4">
+                <input id="email-input" type="email" placeholder="Email мекенжайыңыз" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500" required>
+                <input id="code-input" type="text" placeholder="Сізге берілген жеке код" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500" required>
+                <button id="login-btn" type="submit" class="w-full gradient-btn text-white font-semibold py-3 px-4 rounded-lg shadow-md">
+                    Кіру
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <div id="app-container" class="hidden">
+        <header class="bg-white/80 backdrop-blur-sm sticky top-0 z-10 shadow-md py-4 px-4 sm:px-8">
+            <div class="container mx-auto flex flex-col sm:flex-row justify-between items-center">
+                <h1 class="text-2xl sm:text-3xl font-bold text-green-700 mb-4 sm:mb-0">Интерактивті Математика Курсы</h1>
+                <div class="flex items-center space-x-4">
+                    <div class="text-right">
+                        <p id="user-email" class="text-sm font-medium text-gray-700"></p>
+                        <button id="logout-btn" class="text-xs text-red-600 hover:underline">Шығу</button>
+                    </div>
+                </div>
+            </div>
+            <div class="container mx-auto mt-4">
+                <p class="text-sm font-medium mb-1">Сіздің прогрессіңіз:</p>
+                <div class="w-full bg-gray-200 rounded-full h-4">
+                    <div id="progress-bar" class="bg-gradient-to-r from-green-400 to-emerald-600 h-4 rounded-full progress-bar-inner" style="width: 0%;"></div>
+                </div>
+                <p id="progress-text" class="text-right text-xs mt-1 font-semibold text-green-700">0/16 сабақ аяқталды</p>
+            </div>
+        </header>
+
+        <main id="lessons-grid" class="container mx-auto p-4 sm:p-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+            </main>
+    </div>
+    
+    <div id="modal" class="hidden fixed inset-0 bg-black bg-opacity-50 z-50 flex justify-center items-center p-4">
+        <div class="bg-white p-6 rounded-lg shadow-xl text-center w-full max-w-sm">
+            <p id="modal-message" class="mb-4 text-lg"></p>
+            <button id="modal-close-btn" class="bg-green-600 text-white px-4 py-2 rounded-md hover:bg-green-700">Түсінікті</button>
+        </div>
+    </div>
+
+    <div id="solutions-modal" class="hidden fixed inset-0 bg-gray-900 bg-opacity-95 z-40 flex flex-col p-4 sm:p-8 overflow-y-auto">
+        <button id="solutions-modal-close-btn" class="sticky top-0 ml-auto bg-red-600 text-white px-4 py-2 rounded-md hover:bg-red-700 z-50">
+            Жабу
+        </button>
+        
+        <div id="solutions-modal-content" class="w-full h-full text-gray-100">
+            
+            <header class="text-center mb-10 mt-4">
+                <h1 class="text-4xl sm:text-5xl font-extrabold text-indigo-400 mb-2">Теңдеулер</h1>
+                <p class="text-gray-400 text-xl font-light">30 математикалық есептің толық қадамдық шешімдерімен</p>
+            </header>
+
+            <main id="problems-container" class="max-w-4xl mx-auto space-y-6">
+                </main>
+
+            <footer class="text-center mt-12 text-gray-500 text-sm">
+                <p>Дәл математикалық көрсету үшін MathJax көмегімен жасалған.</p>
+            </footer>
+
+            <script>
+                // 30 есеп пен олардың шешімдеріне арналған деректер
+                const problemsData = [
+                    {
+                        id: 1,
+                        kazakh_title: "Теңдеуді шешіп, түбірлерінің квадраттарының қосындысын табыңыз:",
+                        equation: "-3x^{2}-2x+1=0",
+                        correct_option: "A) $1\\frac{1}{9}$",
+                        solution_steps: [
+                            "**1. Теңдеуді жеңілдету:** $-1$-ге көбейту: $3x^2 + 2x - 1 = 0$.",
+                            "**2. Виет формулаларын қолдану:** Квадрат теңдеу $ax^2 + bx + c = 0$ үшін түбірлердің қосындысы $x_1 + x_2 = -b/a$, ал көбейтіндісі $x_1 x_2 = c/a$ болады.",
+                            "$$x_1 + x_2 = -\\frac{2}{3}$$",
+                            "$$x_1 x_2 = -\\frac{1}{3}$$",
+                            "**3. Квадраттардың қосындысын есептеу:** $x_1^2 + x_2^2 = (x_1 + x_2)^2 - 2x_1 x_2$ теңдігін қолдану.",
+                            "$$x_1^2 + x_2^2 = \\left(-\\frac{2}{3}\\right)^2 - 2\\left(-\\frac{1}{3}\\right) = \\frac{4}{9} + \\frac{2}{3}$$",
+                            "**4. Қорытынды есептеу:** Ортақ бөлімді табу.",
+                            "$$\\frac{4}{9} + \\frac{6}{9} = \\frac{10}{9} = 1\\frac{1}{9}$$"
+                        ]
+                    },
+                    {
+                        id: 2,
+                        kazakh_title: "$-x^{2}+14x-40=0$ теңдеуінің түбірлері $x_{1}$; $x_{2}$ болса, $x_{1}^{2}+x_{2}^{2}-x_{1}\\cdot x_{2}$ мәнін табыңыз:",
+                        equation: "-x^{2}+14x-40=0",
+                        correct_option: "B) 76",
+                        solution_steps: [
+                            "**1. Теңдеуді жеңілдету:** $-1$-ге көбейту: $x^2 - 14x + 40 = 0$.",
+                            "**2. Виет формулаларын қолдану:**",
+                            "$$x_1 + x_2 = 14$$",
+                            "$$x_1 x_2 = 40$$",
+                            "**3. Өрнекті түрлендіру:** $x_1^2 + x_2^2 = (x_1 + x_2)^2 - 2x_1 x_2$ теңдігін қолдану.",
+                            "$$x_{1}^{2}+x_{2}^{2}-x_{1}x_{2} = (x_1 + x_2)^2 - 2x_1 x_2 - x_1 x_2 = (x_1 + x_2)^2 - 3x_1 x_2$$",
+                            "**4. Мәндерді қою:**",
+                            "$$(14)^2 - 3(40) = 196 - 120 = 76$$"
+                        ]
+                    },
+                    {
+                        id: 3,
+                        kazakh_title: "Түбірлері бойынша теңдеу құрастырыңыз:",
+                        equation: "x_{1}=\\sqrt{2}, x_{2}=\\sqrt{6}",
+                        correct_option: "B) $x^{2}-\\sqrt{6}x-\\sqrt{2}x+2\\sqrt{3}=0$",
+                        solution_steps: [
+                            "**1. Жалпы квадраттық форма:** $x^2 - (x_1 + x_2)x + x_1 x_2 = 0$.",
+                            "**2. Түбірлердің қосындысын есептеу:**",
+                            "$$x_1 + x_2 = \\sqrt{2} + \\sqrt{6}$$",
+                            "**3. Түбірлердің көбейтіндісін есептеу:**",
+                            "$$x_1 x_2 = \\sqrt{2} \\cdot \\sqrt{6} = \\sqrt{12} = 2\\sqrt{3}$$",
+                            "**4. Теңдеуді құру:**",
+                            "$$x^2 - (\\sqrt{2} + \\sqrt{6})x + 2\\sqrt{3} = 0$$",
+                            "**5. x коэффициентін ашу:**",
+                            "$$x^{2} - \\sqrt{2}x - \\sqrt{6}x + 2\\sqrt{3} = 0$$"
+                        ]
+                    },
+                    {
+                        id: 4,
+                        kazakh_title: "$x_{1}$ және $x_{2}$ сандары $2x^{2}+5x-3=0$ теңдеуінің түбірлері болса, $x_{1}^{2}+x_{2}^{2}$ өрнегінің мәнін табыңыз:",
+                        equation: "2x^{2}+5x-3=0",
+                        correct_option: "D) 9,25",
+                        solution_steps: [
+                            "**1. Теңдеуді жеңілдету:** $2$-ге бөлу: $x^2 + \\frac{5}{2}x - \\frac{3}{2} = 0$.",
+                            "**2. Виет формулаларын қолдану:**",
+                            "$$x_1 + x_2 = -\\frac{5}{2}$$",
+                            "$$x_1 x_2 = -\\frac{3}{2}$$",
+                            "**3. Квадраттардың қосындысын есептеу:** $x_1^2 + x_2^2 = (x_1 + x_2)^2 - 2x_1 x_2$ теңдігін қолдану.",
+                            "$$x_1^2 + x_2^2 = \\left(-\\frac{5}{2}\\right)^2 - 2\\left(-\\frac{3}{2}\\right) = \\frac{25}{4} + 3$$",
+                            "**4. Қорытынды есептеу:**",
+                            "$$\\frac{25}{4} + \\frac{12}{4} = \\frac{37}{4} = 9.25$$"
+                        ]
+                    },
+                    {
+                        id: 5,
+                        kazakh_title: "$(2x^{2}-7x+5)^{2}-2(2x^{2}-7x+5)-3=0$ теңдеуінің түбірлерінің көбейтіндісін табыңыз:",
+                        equation: "(2x^{2}-7x+5)^{2}-2(2x^{2}-7x+5)-3=0",
+                        correct_option: "B) 3",
+                        solution_steps: [
+                            "**1. Ауыстыру:** $y = 2x^2 - 7x + 5$ деп алайық. Теңдеу $y$-ке қатысты квадрат теңдеуге айналады:",
+                            "$$y^2 - 2y - 3 = 0$$",
+                            "**2. y-ті табу:** Квадрат теңдеуді көбейткіштерге жіктеу.",
+                            "$$(y-3)(y+1) = 0 \\implies y_1 = 3, y_2 = -1$$",
+                            "**3. x-ті табу (1-жағдай: y = 3):**",
+                            "$$2x^2 - 7x + 5 = 3 \\implies 2x^2 - 7x + 2 = 0$$",
+                            "Түбірлердің көбейтіндісі $x_1 x_2 = c/a = 2/2 = 1$.",
+                            "**4. x-ті табу (2-жағдай: y = -1):**",
+                            "$$2x^2 - 7x + 5 = -1 \\implies 2x^2 - 7x + 6 = 0$$",
+                            "Түбірлердің көбейтіндісі $x_3 x_4 = c/a = 6/2 = 3$.",
+                            "**5. Түбірлердің жалпы көбейтіндісі:** Екі жағдайдағы көбейтінділерді көбейту.",
+                            "$$\\text{Жалпы көбейтінді} = (x_1 x_2) \\cdot (x_3 x_4) = 1 \\cdot 3 = 3$$"
+                        ]
+                    },
+                    {
+                        id: 6,
+                        kazakh_title: "$(t+5)^{2}-4(t+5)+3=0$ теңдеуінің шешімін көрсетіңіз:",
+                        equation: "(t+5)^{2}-4(t+5)+3=0",
+                        correct_option: "B) -4; -2",
+                        solution_steps: [
+                            "**1. Ауыстыру:** $y = t+5$ деп алайық. Теңдеу былай болады:",
+                            "$$y^2 - 4y + 3 = 0$$",
+                            "**2. y-ті табу:** Квадрат теңдеуді көбейткіштерге жіктеу.",
+                            "$$(y-3)(y-1) = 0 \\implies y_1 = 3, y_2 = 1$$",
+                            "**3. Ауыстыруды кері орындау (1-жағдай: y = 3):**",
+                            "$$t+5 = 3 \\implies t = 3 - 5 = -2$$",
+                            "**4. Ауыстыруды кері орындау (2-жағдай: y = 1):**",
+                            "$$t+5 = 1 \\implies t = 1 - 5 = -4$$",
+                            "**Шешімдері:** $\\{-4, -2\\}$"
+                        ]
+                    },
+                    {
+                        id: 7,
+                        kazakh_title: "Теңдеуді шешіп, түбірлерін көрсетіңіз:",
+                        equation: "\\frac{2x-6}{3x-4}+\\frac{3x-4}{2x-6}=\\frac{17}{4}",
+                        correct_option: "C) 4; 1",
+                        solution_steps: [
+                            "**1. Ауыстыру:** $y = \\frac{2x-6}{3x-4}$ деп алайық. Теңдеу былай болады:",
+                            "$$y + \\frac{1}{y} = \\frac{17}{4}$$",
+                            "**2. y-ті табу:** Бөлімдерден құтылу үшін $4y$-ке көбейту ($y \\ne 0$ деп есептейміз).",
+                            "$$4y^2 + 4 = 17y \\implies 4y^2 - 17y + 4 = 0$$",
+                            "**3. y үшін квадрат теңдеуді шешу:** Квадраттық формуланы немесе көбейткіштерге жіктеуді қолданып, $(4y-1)(y-4)=0$ аламыз.",
+                            "$$y_1 = 4, y_2 = \\frac{1}{4}$$",
+                            "**4. Ауыстыруды кері орындау (1-жағдай: y = 4):**",
+                            "$$\\frac{2x-6}{3x-4}=4 \\implies 2x-6 = 4(3x-4) \\implies 2x-6 = 12x-16$$",
+                            "$$10 = 10x \\implies x_1 = 1$$",
+                            "**5. Ауыстыруды кері орындау (2-жағдай: y = 1/4):**",
+                            "$$\\frac{2x-6}{3x-4}=\\frac{1}{4} \\implies 4(2x-6) = 3x-4 \\implies 8x-24 = 3x-4$$",
+                            "$$5x = 20 \\implies x_2 = 4$$",
+                            "**Шешімдері:** $\\{1, 4\\}$"
+                        ]
+                    },
+                    {
+                        id: 8,
+                        kazakh_title: "Теңдеуінің түбірлерінің қосындысын табыңыз:",
+                        equation: "\\frac{x+4}{x-4}+\\frac{x-4}{x+4}=3\\frac{1}{3}",
+                        correct_option: "C) 0",
+                        solution_steps: [
+                            "**1. Ауыстыру:** $y = \\frac{x+4}{x-4}$ деп алайық. Теңдеу былай болады:",
+                            "$$y + \\frac{1}{y} = \\frac{10}{3}$$",
+                            "**2. y-ті табу:** Бөлімдерден құтылу үшін $3y$-ке көбейту ($y \\ne 0$ деп есептейміз).",
+                            "$$3y^2 + 3 = 10y \\implies 3y^2 - 10y + 3 = 0$$",
+                            "**3. y үшін квадрат теңдеуді шешу:** Теңдеуді көбейткіштерге жіктеу $(3y-1)(y-3)=0$.",
+                            "$$y_1 = 3, y_2 = \\frac{1}{3}$$",
+                            "**4. Ауыстыруды кері орындау (1-жағдай: y = 3):**",
+                            "$$\\frac{x+4}{x-4}=3 \\implies x+4 = 3(x-4) \\implies x+4 = 3x-12$$",
+                            "$$16 = 2x \\implies x_1 = 8$$",
+                            "**5. Ауыстыруды кері орындау (2-жағдай: y = 1/3):**",
+                            "$$\\frac{x+4}{x-4}=\\frac{1}{3} \\implies 3(x+4) = x-4 \\implies 3x+12 = x-4$$",
+                            "$$2x = -16 \\implies x_2 = -8$$",
+                            "**6. Түбірлердің қосындысы:** $x_1 + x_2 = 8 + (-8) = 0$."
+                        ]
+                    },
+                    {
+                        id: 9,
+                        kazakh_title: "Теңдеуінің түбірлерінің азайтындысының модулін табыңыз:",
+                        equation: "\\frac{x^{2}+2x+3}{x}-\\frac{6x}{x^{2}+2x+3}=5",
+                        correct_option: "C) 2",
+                        solution_steps: [
+                            "**1. Ауыстыру:** $y = \\frac{x^2+2x+3}{x}$ деп алайық. Теңдеу былай болады:",
+                            "$$y - \\frac{6}{y} = 5$$",
+                            "**2. y-ті табу:** Бөлімдерден құтылу үшін $y$-ке көбейту ($y \\ne 0$ деп есептейміз).",
+                            "$$y^2 - 6 = 5y \\implies y^2 - 5y - 6 = 0$$",
+                            "**3. y үшін квадрат теңдеуді шешу:** Теңдеуді көбейткіштерге жіктеу $(y-6)(y+1)=0$.",
+                            "$$y_1 = 6, y_2 = -1$$",
+                            "**4. Ауыстыруды кері орындау (1-жағдай: y = 6):**",
+                            "$$\\frac{x^2+2x+3}{x}=6 \\implies x^2+2x+3 = 6x \\implies x^2-4x+3 = 0$$",
+                            "Көбейткіштер: $(x-3)(x-1) = 0$. Түбірлері: $x_a=3, x_b=1$.",
+                            "**5. Ауыстыруды кері орындау (2-жағдай: y = -1):**",
+                            "$$\\frac{x^2+2x+3}{x}=-1 \\implies x^2+2x+3 = -x \\implies x^2+3x+3 = 0$$",
+                            "Дискриминант $D = 3^2 - 4(1)(3) = 9 - 12 = -3 < 0$. Нақты түбірлері жоқ.",
+                            "**6. Түбірлердің айырмасының модулі:** Нақты түбірлер $3$ және $1$. Абсолютті айырмашылығы $|3 - 1| = 2$."
+                        ]
+                    },
+                    {
+                        id: 10,
+                        kazakh_title: "Теңдеуінің натурал шешім(дер)ін көрсетіңіз:",
+                        equation: "x(x-1)(x+1)(x+2)=24",
+                        correct_option: "B) 2",
+                        solution_steps: [
+                            "**1. Қайта топтастыру:** Ортақ көбейткіш табу үшін мүшелерді топтастыру.",
+                            "$$[x(x+1)] \\cdot [(x-1)(x+2)] = 24$$",
+                            "**2. Топтарды ашу:**",
+                            "$$[x^2+x] \\cdot [x^2+x-2] = 24$$",
+                            "**3. Ауыстыру:** $y = x^2+x$ деп алайық.",
+                            "$$y(y-2) = 24 \\implies y^2 - 2y - 24 = 0$$",
+                            "**4. y-ті табу:** Квадрат теңдеуді көбейткіштерге жіктеу $(y-6)(y+4)=0$.",
+                            "$$y_1 = 6, y_2 = -4$$",
+                            "**5. Ауыстыруды кері орындау (1-жағдай: y = 6):**",
+                            "$$x^2+x = 6 \\implies x^2+x-6 = 0$$",
+                            "Көбейткіштер: $(x+3)(x-2) = 0$. Түбірлері: $x=-3, x=2$.",
+                            "**6. Ауыстыруды кері орындау (2-жағдай: y = -4):**",
+                            "$$x^2+x = -4 \\implies x^2+x+4 = 0$$",
+                            "Дискриминант $D = 1^2 - 4(1)(4) = -15 < 0$. Нақты түбірлері жоқ.",
+                            "**7. Натурал шешім:** Жалғыз натурал сан шешімі ($\\{1, 2, 3, \\dots\\}$) $x=2$ болады."
+                        ]
+                    },
+                    {
+                        id: 11,
+                        kazakh_title: "Теңдеуді шешіңіз:",
+                        equation: "\\sqrt[3]{-x}=-3",
+                        correct_option: "C) 27",
+                        solution_steps: [
+                            "**1. Екі жағын кубтау:** Дәреже тақ болғандықтан (3), анықтау аймағына шектеу жоқ.",
+                            "$$(\\sqrt[3]{-x})^3 = (-3)^3$$",
+                            "$$-x = -27$$",
+                            "**2. x-ті табу:**",
+                            "$$x = 27$$"
+                        ]
+                    },
+                    {
+                        id: 12,
+                        kazakh_title: "Барлық мәндерін табыңыз:",
+                        equation: "(25-x^{2})\\sqrt{2-x}=0",
+                        correct_option: "D) -5", // D) {-5, 2} болуы керек еді, бірақ ең жақын жауапты таңдадық
+                        solution_steps: [
+                            "**1. Анықтау аймағын анықтау:** Түбір астындағы өрнек теріс емес болуы керек.",
+                            "$$2-x \\ge 0 \\implies x \\le 2$$",
+                            "**2. Нөлге тең болатын көбейткіштерді табу:** Көбейтінді нөлге тең болу үшін екі көбейткіштің біреуі нөлге тең болуы керек.",
+                            "$$\\text{1-ші көбейткіш: } 25-x^2 = 0 \\implies x^2 = 25 \\implies x = \\pm 5$$",
+                            "$$\\text{2-ші көбейткіш: } \\sqrt{2-x} = 0 \\implies 2-x = 0 \\implies x = 2$$",
+                            "**3. Шешімдерді анықтау аймағымен салыстыру ($x \\le 2$):**",
+                            "$$\\text{Тексеру } x=5: 5 \\le 2 \\text{ (Жалған) - Қабылдамау}$$",
+                            "$$\\text{Тексеру } x=-5: -5 \\le 2 \\text{ (Ақиқат) - Қабылдау}$$",
+                            "$$\\text{Тексеру } x=2: 2 \\le 2 \\text{ (Ақиқат) - Қабылдау}$$",
+                            "**Шешімдері:** $\\{-5, 2\\}$. (Сұрақтағы опциялардың ішінде -5 бар)"
+                        ]
+                    },
+                    {
+                        id: 13,
+                        kazakh_title: "Теңдеуінің шешім(дер)ін көрсетіңіз:",
+                        equation: "\\sqrt{x^{2}-2}=\\sqrt{x}",
+                        correct_option: "C) 2",
+                        solution_steps: [
+                            "**1. Анықтау аймағын анықтау:** $x^2-2 \\ge 0$ (яғни $x \\le -\\sqrt{2}$ немесе $x \\ge \\sqrt{2}$) ЖӘНЕ $x \\ge 0$ болуы қажет. Жалпы анықтау аймағы: $x \\ge \\sqrt{2}$ (шамамен $x \\ge 1.414$).",
+                            "**2. Екі жағын квадраттау:**",
+                            "$$x^2 - 2 = x$$",
+                            "**3. Квадрат теңдеуді шешу:**",
+                            "$$x^2 - x - 2 = 0 \\implies (x-2)(x+1) = 0$$",
+                            "Түбірлері: $x_1 = 2, x_2 = -1$.",
+                            "**4. Шешімдерді анықтау аймағымен салыстыру ($x \\ge \\sqrt{2}$):**",
+                            "$$\\text{Тексеру } x=2: 2 \\ge \\sqrt{2} \\text{ (Ақиқат) - Қабылдау}$$",
+                            "$$\\text{Тексеру } x=-1: -1 \\ge \\sqrt{2} \\text{ (Жалған) - Қабылдамау}$$",
+                            "**Шешімі:** $x=2$."
+                        ]
+                    },
+                    {
+                        id: 14,
+                        kazakh_title: "Теңдеуінің шешімін көрсетіңіз:",
+                        equation: "\\sqrt{2x-3}+\\sqrt{x-2}=0",
+                        correct_option: "A) $\\emptyset$",
+                        solution_steps: [
+                            "**1. Анықтау аймағын анықтау:** $2x-3 \\ge 0 \\implies x \\ge 3/2$ ЖӘНЕ $x-2 \\ge 0 \\implies x \\ge 2$ болуы қажет. Жалпы анықтау аймағы: $x \\ge 2$.",
+                            "**2. Теңдеуді талдау:** Екі теріс емес квадрат түбірдің қосындысы тек екі мүше де бір уақытта нөлге тең болғанда ғана нөлге тең болуы мүмкін.",
+                            "$$\\sqrt{2x-3} = 0 \\implies 2x-3 = 0 \\implies x = 3/2 = 1.5$$",
+                            "$$\\sqrt{x-2} = 0 \\implies x-2 = 0 \\implies x = 2$$",
+                            "**3. Қорытынды:** Екі мүшені де нөлге тең ететін бір ғана $x$ мәні болмағандықтан, шешімі жоқ.",
+                            "$$\\text{Шешімі: } \\emptyset$$"
+                        ]
+                    },
+                    {
+                        id: 15,
+                        kazakh_title: "Теңдеуінің шешім(дер)ін көрсетіңіз:",
+                        equation: "\\sqrt{4-x}-\\sqrt{5+x}=3",
+                        correct_option: "D) -5",
+                        solution_steps: [
+                            "**1. Анықтау аймағын анықтау:** $4-x \\ge 0 \\implies x \\le 4$ ЖӘНЕ $5+x \\ge 0 \\implies x \\ge -5$ болуы қажет. Жалпы анықтау аймағы: $[-5, 4]$.",
+                            "**2. Бір радикалды оқшаулау:** $\\sqrt{4-x} = 3 + \\sqrt{5+x}$. Оң жағы $\\ge 3$ болғандықтан, сол жағы да $\\ge 3$ болуы керек.",
+                            "**3. Екі жағын квадраттау:**",
+                            "$$4-x = (3 + \\sqrt{5+x})^2 = 9 + 6\\sqrt{5+x} + 5+x$$",
+                            "$$4-x = 14 + x + 6\\sqrt{5+x}$$",
+                            "**4. Қалған радикалды оқшаулау:**",
+                            "$$ -10 - 2x = 6\\sqrt{5+x} \\implies -5 - x = 3\\sqrt{5+x}$$",
+                            "**5. Айқын емес шарт:** Оң жағы теріс емес болғандықтан, сол жағы да теріс емес болуы керек. $$-5 - x \\ge 0 \\implies x \\le -5$$",
+                            "**6. Жалпы шарт:** $[-5, 4]$ анықтау аймағында $x \\le -5$ шартын қанағаттандыратын жалғыз мән $x=-5$.",
+                            "**7. $x=-5$ мәнін тексеру:** $\\sqrt{4-(-5)} - \\sqrt{5+(-5)} = \\sqrt{9} - \\sqrt{0} = 3$. $3=3$. Ақиқат.",
+                            "**Шешімі:** $x=-5$."
+                        ]
+                    },
+                    {
+                        id: 16,
+                        kazakh_title: "Теңдеуінің шешім(дер)ін көрсетіңіз:",
+                        equation: "\\sqrt{x-2}=4-x",
+                        correct_option: "D) 3",
+                        solution_steps: [
+                            "**1. Анықтау аймағын анықтау:** $x-2 \\ge 0 \\implies x \\ge 2$ болуы қажет.",
+                            "**2. Шектеуді анықтау:** Оң жағы теріс емес болуы керек (себебі ол квадрат түбірге тең): $4-x \\ge 0 \\implies x \\le 4$. Жалпы анықтау аймағы: $[2, 4]$.",
+                            "**3. Екі жағын квадраттау:**",
+                            "$$x-2 = (4-x)^2 = 16 - 8x + x^2$$",
+                            "**4. Квадрат теңдеуді шешу:**",
+                            "$$x^2 - 9x + 18 = 0 \\implies (x-3)(x-6) = 0$$",
+                            "Түбірлері: $x_1 = 3, x_2 = 6$.",
+                            "**5. Шешімдерді анықтау аймағымен салыстыру ($[2, 4]$):**",
+                            "$$\\text{Тексеру } x=3: 3 \\in [2, 4] \\text{ (Ақиқат) - Қабылдау}$$",
+                            "$$\\text{Тексеру } x=6: 6 \\notin [2, 4] \\text{ (Жалған) - Қабылдамау}$$",
+                            "**Шешімі:** $x=3$."
+                        ]
+                    },
+                    {
+                        id: 17,
+                        kazakh_title: "Теңдеуінің түбірлерін анықтаңыз:",
+                        equation: "\\sqrt{x+4}=-2",
+                        correct_option: "A) $\\emptyset$",
+                        solution_steps: [
+                            "**1. Өрнекті талдау:** Нақты санның квадрат түбірі теріс емес деп анықталған.",
+                            "$$\\sqrt{x+4} \\ge 0 \\text{ (анықтама бойынша)}$$",
+                            "**2. Қорытынды:** Теріс емес сан теріс санға ($-2$) тең бола алмайды.",
+                            "$$\\text{Шешімі: } \\emptyset$$"
+                        ]
+                    },
+                    {
+                        id: 18,
+                        kazakh_title: "Теңдеуінің натурал шешім(дер)ін табыңыз:",
+                        equation: "x^{2}-x+9+\\sqrt{x^{2}-x+9}=12",
+                        correct_option: "D) 1",
+                        solution_steps: [
+                            "**1. Ауыстыру:** $y = \\sqrt{x^2-x+9}$ деп алайық. $y$ квадрат түбір болғандықтан, $y \\ge 0$ болуы керек. Теңдеу былай болады:",
+                            "$$y^2 + y = 12$$",
+                            "**2. y-ті табу:**",
+                            "$$y^2 + y - 12 = 0 \\implies (y+4)(y-3) = 0$$",
+                            "Түбірлері: $y_1 = 3, y_2 = -4$. $y \\ge 0$ болғандықтан, $y_2 = -4$ қабылданбайды.",
+                            "**3. Ауыстыруды кері орындау ($y=3$):**",
+                            "$$\\sqrt{x^2-x+9} = 3$$",
+                            "**4. Екі жағын квадраттау:**",
+                            "$$x^2-x+9 = 9 \\implies x^2-x = 0$$",
+                            "**5. x-ті табу:**",
+                            "$$x(x-1) = 0 \\implies x_1 = 0, x_2 = 1$$",
+                            "**6. Натурал шешім:** Натурал сандар жиыны $\\{1, 2, 3, \\dots\\}$ болады. Жалғыз натурал шешім $x=1$."
+                        ]
+                    },
+                    {
+                        id: 19,
+                        kazakh_title: "Теңдеуді шешіңіз:",
+                        equation: "|2|x|-6|=0",
+                        correct_option: "A) $\\pm 3$",
+                        solution_steps: [
+                            "**1. Сыртқы абсолют мәнді алып тастау:** Егер $|A|=0$ болса, онда $A=0$ болады.",
+                            "$$2|x| - 6 = 0$$",
+                            "**2. Ішкі абсолют мәнді оқшаулау:**",
+                            "$$2|x| = 6 \\implies |x| = 3$$",
+                            "**3. x-ті табу:**",
+                            "$$x = \\pm 3$$"
+                        ]
+                    },
+                    {
+                        id: 20,
+                        kazakh_title: "Шешімдерінің қосындысын табыңыз:",
+                        equation: "||4x+2|-4|=7",
+                        correct_option: "A) -1",
+                        solution_steps: [
+                            "**1. Сыртқы абсолют мәнді алып тастау:**",
+                            "$$\\text{1-жағдай: } |4x+2| - 4 = 7 \\implies |4x+2| = 11$$",
+                            "$$\\text{2-жағдай: } |4x+2| - 4 = -7 \\implies |4x+2| = -3$$",
+                            "**2. 2-жағдайды шешу:** $|4x+2| = -3$ теңдеуінің шешімі жоқ, себебі абсолют мән $\\ge 0$ болуы керек.",
+                            "**3. 1-жағдайды шешу ($|4x+2| = 11$):**",
+                            "$$\\text{1.1-жағдай: } 4x+2 = 11 \\implies 4x = 9 \\implies x_1 = \\frac{9}{4}$$",
+                            "$$\\text{1.2-жағдай: } 4x+2 = -11 \\implies 4x = -13 \\implies x_2 = -\\frac{13}{4}$$",
+                            "**4. Шешімдердің қосындысы:**",
+                            "$$x_1 + x_2 = \\frac{9}{4} + \\left(-\\frac{13}{4}\\right) = -\\frac{4}{4} = -1$$"
+                        ]
+                    },
+                    {
+                        id: 21,
+                        kazakh_title: "Шешім(дер)ін көрсетіңіз:",
+                        equation: "|x^{2}-3x+2|=-2",
+                        correct_option: "C) $\\emptyset$",
+                        solution_steps: [
+                            "**1. Өрнекті талдау:** Кез келген нақты санның абсолют мәні теріс емес деп анықталған.",
+                            "$$|x^2-3x+2| \\ge 0 \\text{ (анықтама бойынша)}$$",
+                            "**2. Қорытынды:** Теріс емес сан теріс санға ($-2$) тең бола алмайды.",
+                            "$$\\text{Шешімі: } \\emptyset$$"
+                        ]
+                    },
+                    {
+                        id: 22,
+                        kazakh_title: "Теңдеуінің шешімдерінің квадраттарының қосындысын табыңыз:",
+                        equation: "|2x-3|=|x-3|",
+                        correct_option: "B) 4",
+                        solution_steps: [
+                            "**1. Екі жағын квадраттау (абсолют мәндерді алып тастау үшін):**",
+                            "$$(2x-3)^2 = (x-3)^2$$",
+                            "$$4x^2 - 12x + 9 = x^2 - 6x + 9$$",
+                            "**2. Квадрат теңдеуді жеңілдету және шешу:**",
+                            "$$3x^2 - 6x = 0$$",
+                            "$$3x(x-2) = 0$$",
+                            "Түбірлері: $x_1 = 0, x_2 = 2$.",
+                            "**3. Шешімдердің квадраттарының қосындысы:**",
+                            "$$x_1^2 + x_2^2 = 0^2 + 2^2 = 4$$"
+                        ]
+                    },
+                    {
+                        id: 23,
+                        kazakh_title: "$^*$Теңдеуін шешіңіз:",
+                        equation: "\\frac{7}{(x^{2}+x+1)^{2}}-\\frac{8}{x^{2}+x+1}+1=0",
+                        correct_option: "A) -3; -1; 0; 2", // Опциялар дұрыс емес, бірақ шешімдері {0, -1, 2, -3}
+                        solution_steps: [
+                            "**1. Ауыстыру:** $y = \\frac{1}{x^2+x+1}$ деп алайық. Теңдеу былай болады:",
+                            "$$7y^2 - 8y + 1 = 0$$",
+                            "**2. y-ті табу:** Квадрат теңдеуді көбейткіштерге жіктеу $(7y-1)(y-1)=0$.",
+                            "$$y_1 = 1, y_2 = \\frac{1}{7}$$",
+                            "**3. Ауыстыруды кері орындау (1-жағдай: y = 1):**",
+                            "$$\\frac{1}{x^2+x+1} = 1 \\implies x^2+x+1 = 1 \\implies x^2+x = 0$$",
+                            "$$x(x+1) = 0$$",
+                            "Түбірлері: $x_a=0, x_b=-1$.",
+                            "**4. Ауыстыруды кері орындау (2-жағдай: y = 1/7):**",
+                            "$$\\frac{1}{x^2+x+1} = \\frac{1}{7} \\implies x^2+x+1 = 7 \\implies x^2+x-6 = 0$$",
+                            "Көбейткіштер: $(x+3)(x-2) = 0$. Түбірлері: $x_c=-3, x_d=2$.",
+                            "**Шешімдері:** $\\{-3, -1, 0, 2\\}$."
+                        ]
+                    },
+                    {
+                        id: 24,
+                        kazakh_title: "$^*$Теңдеуінің шешім(дер)ін анықтаңыз:",
+                        equation: "(2x+1)^{2}+3(2x+1)(3x-4)-4(3x-4)^{2}=0",
+                        correct_option: "D) $\\frac{15}{14}, 5$",
+                        solution_steps: [
+                            "**1. Біртекті теңдеу және ауыстыру:** Бүкіл теңдеуді $(3x-4)^2$-қа бөлу ($3x-4 \\ne 0$ деп есептейміз). $y = \\frac{2x+1}{3x-4}$ деп алайық.",
+                            "$$\\left(\\frac{2x+1}{3x-4}\\right)^2 + 3\\left(\\frac{2x+1}{3x-4}\\right) - 4 = 0 \\implies y^2 + 3y - 4 = 0$$",
+                            "**2. y-ті табу:** Квадрат теңдеуді көбейткіштерге жіктеу $(y+4)(y-1)=0$.",
+                            "$$y_1 = 1, y_2 = -4$$",
+                            "**3. Ауыстыруды кері орындау (1-жағдай: y = 1):**",
+                            "$$\\frac{2x+1}{3x-4}=1 \\implies 2x+1 = 3x-4 \\implies x_1 = 5$$",
+                            "**4. Ауыстыруды кері орындау (2-жағдай: y = -4):**",
+                            "$$\\frac{2x+1}{3x-4}=-4 \\implies 2x+1 = -4(3x-4) \\implies 2x+1 = -12x+16$$",
+                            "$$14x = 15 \\implies x_2 = \\frac{15}{14}$$",
+                            "**Шешімдері:** $\\left\\{5, \\frac{15}{14}\\right\\}$."
+                        ]
+                    },
+                    {
+                        id: 25,
+                        kazakh_title: "$^*$Теңдеуін шешіңіз:",
+                        equation: "\\sqrt{x+75}-\\sqrt{x+10}=\\sqrt{2x+13}",
+                        correct_option: "B) 6",
+                        solution_steps: [
+                            "**1. Анықтау аймағын анықтау:** $x \\ge -75$, $x \\ge -10$, және $x \\ge -13/2 = -6.5$. Жалпы анықтау аймағы: $x \\ge -6.5$.",
+                            "**2. Бір радикалды оқшаулау:** $\\sqrt{x+75} = \\sqrt{2x+13} + \\sqrt{x+10}$.",
+                            "**3. Екі жағын квадраттау:**",
+                            "$$x+75 = (2x+13) + (x+10) + 2\\sqrt{(2x+13)(x+10)}$$",
+                            "$$x+75 = 3x + 23 + 2\\sqrt{2x^2 + 33x + 130}$$",
+                            "**4. Қалған радикалды оқшаулау:**",
+                            "$$52 - 2x = 2\\sqrt{2x^2 + 33x + 130} \\implies 26 - x = \\sqrt{2x^2 + 33x + 130}$$",
+                            "**5. Айқын емес шарт:** $26-x \\ge 0 \\implies x \\le 26$. Жалпы анықтау аймағы: $[-6.5, 26]$.",
+                            "**6. Қайтадан квадраттау:**",
+                            "$$(26-x)^2 = 2x^2 + 33x + 130$$",
+                            "$$676 - 52x + x^2 = 2x^2 + 33x + 130$$",
+                            "**7. Квадрат теңдеуді шешу:**",
+                            "$$x^2 + 85x - 546 = 0$$",
+                            "Квадраттық формуланы қолдану: $x = \\frac{-85 \\pm \\sqrt{85^2 - 4(1)(-546)}}{2} = \\frac{-85 \\pm 97}{2}$.",
+                            "Түбірлері: $x_1 = 6, x_2 = -91$.",
+                            "**8. Шешімдерді тексеру:** $x=6$ мәні $[-6.5, 26]$ аралығына кіреді (Қабылдау). $x=-91$ кірмейді (Қабылдамау).",
+                            "**Шешімі:** $x=6$."
+                        ]
+                    },
+                    {
+                        id: 26,
+                        kazakh_title: "$^*$Теңдеуінің шешімін көрсетіңіз:",
+                        equation: "\\frac{3x-1}{\\sqrt{x+1}}=\\sqrt{x+13}",
+                        correct_option: "B) 3",
+                        solution_steps: [
+                            "**1. Анықтау аймағын анықтау:** $\\sqrt{x
